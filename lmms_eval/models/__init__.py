@@ -53,6 +53,7 @@ AVAILABLE_SIMPLE_MODELS = {
     "llama4_scout": "Llama4Scout",
     "llava_hf": "LlavaHf",
     "llava_onevision": "Llava_OneVision",
+    "llava_onevision_duo_attn": "LlavaOnevisionDuoAttn",
     "llava_onevision1_5": "Llava_OneVision1_5",
     "llava_onevision_moviechat": "Llava_OneVision_MovieChat",
     "llava_sglang": "LlavaSglang",

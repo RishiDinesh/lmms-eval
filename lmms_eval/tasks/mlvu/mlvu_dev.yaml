@@ -1,6 +1,5 @@
 dataset_path: sy1998/MLVU_dev
 dataset_kwargs:
-  token: True
   cache_dir: mlvu
   video: True
 generation_kwargs:

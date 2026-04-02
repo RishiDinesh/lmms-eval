@@ -94,7 +94,19 @@ class LlavaHf(lmms):
         self.max_frames_num = max_frames_num
         model_type = getattr(config, "model_type", "llava")
         model_type = model_map[model_type]
-        self._model = model_type.from_pretrained(pretrained, revision=revision, torch_dtype=dtype, device_map=self.device_map, trust_remote_code=trust_remote_code, attn_implementation=attn_implementation)
+        from_pretrained_kwargs = {
+            "revision": revision,
+            "torch_dtype": dtype,
+            "trust_remote_code": trust_remote_code,
+            "attn_implementation": attn_implementation,
+        }
+        # Keep the legacy empty-string sentinel for lmms-eval argument parsing,
+        # but do not forward it to Transformers. Single-device runs load first
+        # and then move the model to `self._device` below.
+        if self.device_map != "":
+            from_pretrained_kwargs["device_map"] = self.device_map
+
+        self._model = model_type.from_pretrained(pretrained, **from_pretrained_kwargs)
 
         self.pretrained = pretrained
         self._image_processor = AutoProcessor.from_pretrained(pretrained, revision=revision, trust_remote_code=trust_remote_code)

@@ -3,6 +3,7 @@ import json
 import os
 import random
 import sys
+from pathlib import Path
 
 import numpy as np
 from loguru import logger as eval_logger
@@ -12,27 +13,56 @@ from lmms_eval.tasks._task_utils.default_template_yaml import load_default_templ
 
 config = load_default_template_yaml(__file__)
 
-# We will unzip all the zip files
-# To HF HOME cache dir
-# And load it here
-HF_HOME = os.environ["HF_HOME"] if "HF_HOME" in os.environ else os.path.expanduser("~/.cache/huggingface/hub")
-cache_dir = config["dataset_kwargs"]["cache_dir"]
-cache_dir = os.path.join(HF_HOME, cache_dir)
-cache_dir = os.path.join(cache_dir, "videos")
+def _candidate_video_dirs():
+    cache_name = config["dataset_kwargs"]["cache_dir"]
+    candidates = []
+
+    hf_home_env = os.environ.get("HF_HOME", "").strip()
+    if hf_home_env:
+        expanded = Path(os.path.expanduser(hf_home_env))
+        candidates.append(expanded)
+        if expanded.name == "hub":
+            candidates.append(expanded.parent)
+        else:
+            candidates.append(expanded / "hub")
+    else:
+        default_root = Path(os.path.expanduser("~/.cache/huggingface"))
+        candidates.extend([default_root, default_root / "hub"])
+
+    ordered = []
+    seen = set()
+    for root in candidates:
+        video_dir = root / cache_name / "videos"
+        key = str(video_dir)
+        if key not in seen:
+            seen.add(key)
+            ordered.append(video_dir)
+
+    return ordered
+
+
+VIDEO_CACHE_DIRS = _candidate_video_dirs()
 
 
 # Pass in video path here
 # Can only work correctly with video llm
 def egoschema_doc_to_visual(doc):
-    video_path = doc["video_idx"] + ".mp4"
-    video_path = os.path.join(cache_dir, video_path)
-    if os.path.exists(video_path):
-        video_path = video_path
-    elif os.path.exists(video_path.replace("mp4", "MP4")):
-        video_path = video_path.replace("mp4", "MP4")
-    else:
-        sys.exit(f"video path:{video_path} does not exist, please check")
-    return [video_path]
+    video_name = doc["video_idx"] + ".mp4"
+    attempted_paths = []
+
+    for cache_dir in VIDEO_CACHE_DIRS:
+        video_path = cache_dir / video_name
+        attempted_paths.append(str(video_path))
+        if video_path.exists():
+            return [str(video_path)]
+
+        upper_video_path = video_path.with_suffix(".MP4")
+        attempted_paths.append(str(upper_video_path))
+        if upper_video_path.exists():
+            return [str(upper_video_path)]
+
+    attempted = "\n".join(f"  - {path}" for path in attempted_paths)
+    sys.exit(f"video path for {video_name} does not exist, please check one of:\n{attempted}")
 
 
 # This is the place where you format your question
